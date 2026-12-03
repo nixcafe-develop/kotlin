@@ -5,19 +5,17 @@
   ...
 }:
 let
+  gitHooks = inputs.self.checks.${system}.git-hooks;
+
   jdk = pkgs.graalvmPackages.graalvm-ce;
-  kotlin = pkgs.kotlin.override { jre = jdk; };
-  gradle = pkgs.gradle.override { java = jdk; };
 in
 pkgs.mkShell {
-  packages = [
+  packages = with pkgs; [
     jdk
-    kotlin
-    gradle
+    (kotlin.override { jre = jdk; })
+    (gradle_9.override { java = jdk; })
   ];
 
-  shellHook = ''
-    ${inputs.self.checks.${system}.git-hooks.shellHook}
-  '';
-  buildInputs = inputs.self.checks.${system}.git-hooks.enabledPackages;
+  inherit (gitHooks) shellHook;
+  buildInputs = gitHooks.enabledPackages;
 }
