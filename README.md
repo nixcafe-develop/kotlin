@@ -1,27 +1,25 @@
-# Kotlin development environment
+# Kotlin template
 
-Nix flake template for Kotlin and JVM projects. The dev shell provides GraalVM CE as the JDK, the Kotlin compiler, and Gradle. The Kotlin compiler and Gradle are configured to use the GraalVM JDK. The flake is built with [purr](https://flakehub.com/f/nixcafe/purr) and uses [git-hooks.nix](https://flakehub.com/f/cachix/git-hooks.nix) for pre-commit hooks.
+Nix flake template for Kotlin projects, built with [purr](https://flakehub.com/f/nixcafe/purr) and [git-hooks.nix](https://flakehub.com/f/cachix/git-hooks.nix). Part of [develop-templates](https://github.com/nixcafe/develop-templates).
 
-Part of the [develop-templates](https://github.com/nixcafe/develop-templates) collection.
+## Setup
 
-## Quick start
-
-Create the project files in the current directory:
+Initialize in the current directory:
 
 ```bash
 nix flake init -t "github:nixcafe/develop-templates#kotlin" --refresh
 ```
 
-Register the collection once to use the shorter name:
+Or add the registry alias once:
 
 ```bash
 nix registry add beans "github:nixcafe/develop-templates"
 nix flake init -t beans#kotlin
 ```
 
-With [cattery-modules](https://github.com/nixcafe/cattery-modules), `beans` is already registered.
+`beans` is already registered if you use [cattery-modules](https://github.com/nixcafe/cattery-modules).
 
-You can also create a repository from the template repository:
+Or create a GitHub repo directly from this template:
 
 ```bash
 gh repo create my-kotlin-project --template nixcafe-develop/kotlin --clone
@@ -33,69 +31,76 @@ Enter the dev shell:
 nix develop
 ```
 
-If direnv is installed, `direnv allow` loads the shell when you enter the directory. The template includes an `.envrc` that calls `use flake`.
+If you use direnv, run `direnv allow` instead. `.envrc` runs `use flake`.
 
-The template does not include a `flake.lock`. The first `nix develop` resolves the inputs and writes one.
+No `flake.lock` is checked into the template. The first `nix develop` generates one.
 
-## What's included
+## Tools
 
-| Tool | Purpose |
-|------|---------|
-| GraalVM CE | JDK used by the Kotlin compiler and Gradle |
-| Kotlin | Kotlin compiler |
-| Gradle | Build and dependency management |
+- `graalvm-ce`: JDK used by the Kotlin compiler and Gradle
+- `kotlin`: Kotlin compiler overridden to use the GraalVM JRE
+- `gradle`: overridden to use the GraalVM JDK
+- `nixfmt`, `deadnix`, `statix`: enabled as git pre-commit hooks and available in the shell
+- `nix fmt`: formats Nix files with `nixfmt-tree`
 
-The dev shell has a shell hook that installs the hooks enabled in `develop/checks/git-hooks/default.nix`. The `hooks` set in this template is empty, so no hooks run until you enable some.
-
-## Useful commands
+## Commands
 
 ```bash
-nix develop          # enter the dev shell
-direnv allow         # load the shell through direnv
-kotlin -version      # print the Kotlin compiler version
-gradle --version     # print the Gradle and JVM versions
+nix develop          # open the dev shell
+direnv allow         # load the shell with direnv
+nix fmt              # format Nix files
+nix flake check      # run pre-commit checks
+kotlin -version      # check Kotlin compiler version
+gradle --version     # check Gradle and JVM versions
 ```
 
-## Customizing
+## Customization
 
-### Use a different JDK
+### Change the JDK
 
-`develop/shells/default/default.nix` sets:
+Edit `jdk` in `develop/shells/default/default.nix`:
 
 ```nix
-jdk = pkgs.graalvmPackages.graalvm-ce;
+jdk = pkgs.jdk21;
 ```
 
-Replace it with another JDK package from nixpkgs, for example:
+Both `kotlin` and `gradle` derive from `jdk`, so they switch with it.
+
+### Add pre-commit hooks
+
+Edit `develop/checks/git-hooks/default.nix`. `nixfmt`, `deadnix`, and `statix` are enabled by default. Uncomment the `ktlint` hook (and add `pkgs` to the module header) or add other hooks from [git-hooks.nix](https://github.com/cachix/git-hooks.nix):
 
 ```nix
-jdk = pkgs.jdk23;
+{ inputs, pkgs, system, ... }:
+inputs.git-hooks.lib.${system}.run {
+  src = ../../..;
+
+  hooks = {
+    nixfmt.enable = true;
+    deadnix.enable = true;
+    statix.enable = true;
+
+    ktlint = {
+      enable = true;
+      name = "ktlint";
+      entry = "${pkgs.ktlint}/bin/ktlint --format";
+      files = "\\.kts?$";
+    };
+  };
+}
 ```
 
-The Kotlin compiler and Gradle are defined in terms of `jdk`, so both use the new JDK.
+The shell hook installs active hooks whenever you enter the dev shell.
 
-### Enable pre-commit hooks
+## Layout
 
-`develop/checks/git-hooks/default.nix` starts with an empty `hooks` set. Add entries to enable hooks:
-
-```nix
-hooks = {
-  nixfmt.enable = true;
-  deadnix.enable = true;
-  statix.enable = true;
-};
-```
-
-See [git-hooks.nix](https://github.com/cachix/git-hooks.nix) for the available hooks. The shell hook installs enabled hooks when you enter the dev shell.
-
-## Project structure
-
-```
+```text
 .
-├── flake.nix                          # Flake entry point
-├── .envrc                             # direnv: use flake
+├── flake.nix
+├── .envrc
 ├── .gitignore
+├── statix.toml
 └── develop/
-    ├── shells/default/default.nix     # Dev shell (GraalVM, Kotlin, Gradle)
-    └── checks/git-hooks/default.nix   # Pre-commit hook configuration
+    ├── checks/git-hooks/default.nix
+    └── shells/default/default.nix
 ```
